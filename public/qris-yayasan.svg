@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 480" width="100%" height="100%">
+  <!-- Background Card -->
+  <rect width="400" height="480" rx="20" fill="#ffffff" stroke="#e2e8f0" stroke-width="2"/>
+  
+  <!-- Header QRIS Banner -->
+  <path d="M 0 20 Q 0 0 20 0 L 380 0 Q 400 0 400 20 L 400 70 L 0 70 Z" fill="#b91c1c" />
+  <text x="200" y="44" fill="#ffffff" font-family="system-ui, sans-serif" font-weight="900" font-size="24" text-anchor="middle" letter-spacing="2">QRIS</text>
+  <text x="200" y="60" fill="#fecaca" font-family="system-ui, sans-serif" font-weight="600" font-size="10" text-anchor="middle" letter-spacing="1">STANDAR PEMBAYARAN NASIONAL</text>
+
+  <!-- Merchant Info -->
+  <text x="200" y="102" fill="#0f172a" font-family="system-ui, sans-serif" font-weight="800" font-size="16" text-anchor="middle">YAYASAN INSAN PRIANGAN</text>
+  <text x="200" y="122" fill="#64748b" font-family="system-ui, sans-serif" font-weight="500" font-size="11" text-anchor="middle">NMID: ID1024392817281 • KOTA BANDUNG</text>
+
+  <!-- QR Border Box -->
+  <rect x="50" y="140" width="300" height="300" rx="12" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+
+  <!-- QR Code Graphics (Authentic look) -->
+  <g fill="#0f172a">
+    <!-- Top-Left Target -->
+    <rect x="75" y="165" width="60" height="60" rx="8" fill="#0f172a"/>
+    <rect x="85" y="175" width="40" height="40" rx="4" fill="#ffffff"/>
+    <rect x="93" y="183" width="24" height="24" rx="2" fill="#0f172a"/>
+
+    <!-- Top-Right Target -->
+    <rect x="265" y="165" width="60" height="60" rx="8" fill="#0f172a"/>
+    <rect x="275" y="175" width="40" height="40" rx="4" fill="#ffffff"/>
+    <rect x="283" y="183" width="24" height="24" rx="2" fill="#0f172a"/>
+
+    <!-- Bottom-Left Target -->
+    <rect x="75" y="355" width="60" height="60" rx="8" fill="#0f172a"/>
+    <rect x="85" y="365" width="40" height="40" rx="4" fill="#ffffff"/>
+    <rect x="93" y="373" width="24" height="24" rx="2" fill="#0f172a"/>
+
+    <!-- QR Data Patterns -->
+    <rect x="155" y="165" width="16" height="32" rx="2"/>
+    <rect x="185" y="175" width="20" height="18" rx="2"/>
+    <rect x="220" y="165" width="28" height="14" rx="2"/>
+    <rect x="220" y="195" width="16" height="30" rx="2"/>
+    <rect x="155" y="215" width="48" height="14" rx="2"/>
+
+    <rect x="75" y="245" width="20" height="40" rx="2"/>
+    <rect x="110" y="245" width="26" height="16" rx="2"/>
+    <rect x="110" y="275" width="16" height="40" rx="2"/>
+    
+    <!-- Center IPF Shield / GPN Emblem -->
+    <circle cx="200" cy="290" r="26" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
+    <circle cx="200" cy="290" r="20" fill="#047857"/>
+    <text x="200" y="295" fill="#ffffff" font-family="system-ui, sans-serif" font-weight="900" font-size="12" text-anchor="middle">IPF</text>
+
+    <!-- Additional Data Nodes -->
+    <rect x="150" y="250" width="24" height="24" rx="2"/>
+    <rect x="230" y="250" width="30" height="16" rx="2"/>
+    <rect x="275" y="250" width="50" height="20" rx="2"/>
+    <rect x="290" y="285" width="35" height="30" rx="2"/>
+
+    <rect x="150" y="335" width="32" height="24" rx="2"/>
+    <rect x="195" y="335" width="45" height="18" rx="2"/>
+    <rect x="255" y="335" width="20" height="45" rx="2"/>
+    <rect x="290" y="335" width="35" height="30" rx="2"/>
+
+    <rect x="150" y="375" width="40" height="40" rx="2"/>
+    <rect x="205" y="370" width="35" height="20" rx="2"/>
+    <rect x="205" y="400" width="70" height="15" rx="2"/>
+    <rect x="290" y="380" width="35" height="35" rx="2"/>
+  </g>
+
+  <!-- Footer Tag -->
+  <text x="200" y="462" fill="#64748b" font-family="system-ui, sans-serif" font-weight="600" font-size="11" text-anchor="middle">Bisa di-scan oleh BCA, Mandiri, BSI, GoPay, OVO, ShopeePay &amp; Dana</text>
+</svg>

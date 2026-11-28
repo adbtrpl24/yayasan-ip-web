@@ -1,0 +1,138 @@
+/*
+ * Insan Priangan Foundation — Payload Admin Custom Theme
+ * Overrides the default dark-mode admin with a clean white / light look
+ * using IPF brand colors: Dark Blue #2b2969 · Yellow-Orange #f6a822
+ */
+
+/* ── Brand colour tokens ───────────────────────────────────── */
+:root {
+  --ipf-blue:          #2b2969;
+  --ipf-blue-light:    #3d3b8e;
+  --ipf-blue-pale:     #eeedf8;
+  --ipf-yellow:        #f6a822;
+  --ipf-yellow-light:  #fdf0d5;
+}
+
+/* ── Force light elevation scale ───────────────────────────── */
+/*
+ * Payload uses --theme-elevation-N for backgrounds/borders/text.
+ * In light theme  0 = white, 1000 = black  (the default mapping).
+ * We just make sure the selector covers both [data-theme="light"]
+ * and the bare :root so the panel never flips dark.
+ */
+html[data-theme='light'],
+:root {
+  /* Background layers */
+  --theme-elevation-0:    #ffffff;
+  --theme-elevation-50:   #f7f8fa;
+  --theme-elevation-100:  #eef0f4;
+  --theme-elevation-150:  #e3e5eb;
+  --theme-elevation-200:  #d6d9e1;
+  --theme-elevation-250:  #c8ccd6;
+  --theme-elevation-300:  #babec9;
+  --theme-elevation-350:  #acb0bb;
+  --theme-elevation-400:  #9da2ae;
+  --theme-elevation-450:  #8f94a1;
+  --theme-elevation-500:  #818694;
+  --theme-elevation-550:  #727887;
+  --theme-elevation-600:  #636a7a;
+  --theme-elevation-650:  #555c6d;
+  --theme-elevation-700:  #474e60;
+  --theme-elevation-750:  #3a4053;
+  --theme-elevation-800:  #2c3246;
+  --theme-elevation-850:  #1f2439;
+  --theme-elevation-900:  #12172c;
+  --theme-elevation-950:  #060a1f;
+  --theme-elevation-1000: #000000;
+
+  /* Border */
+  --theme-border-color: var(--theme-elevation-150);
+
+  /* Accent — use IPF blue for the primary "success" tones Payload uses for CTAs */
+  --theme-success-500: var(--ipf-blue);
+  --theme-success-400: var(--ipf-blue-light);
+  --theme-success-100: var(--ipf-blue-pale);
+  --theme-success-600: var(--ipf-blue);
+
+  /* Text */
+  --theme-text: var(--theme-elevation-900);
+}
+
+/* ── Nav sidebar ───────────────────────────────────────────── */
+.nav {
+  background-color: #ffffff;
+  border-right: 1px solid var(--theme-elevation-150);
+
+  /* Nav group labels */
+  &__label {
+    color: var(--ipf-blue);
+    font-weight: 600;
+  }
+
+  /* Active nav link highlight */
+  &__link--active,
+  .nav__link--active {
+    background-color: var(--ipf-blue-pale) !important;
+    color: var(--ipf-blue) !important;
+    font-weight: 600;
+
+    svg {
+      color: var(--ipf-blue);
+    }
+  }
+
+  &__link:hover {
+    background-color: var(--ipf-blue-pale);
+    color: var(--ipf-blue);
+  }
+}
+
+/* ── Top header bar ────────────────────────────────────────── */
+.app-header {
+  background-color: #ffffff !important;
+  border-bottom: 1px solid var(--theme-elevation-150) !important;
+  color: var(--theme-elevation-900) !important;
+}
+
+/* ── Primary buttons → IPF Blue ───────────────────────────── */
+.btn--style-primary {
+  --color:    #ffffff;
+  --bg-color: var(--ipf-blue);
+  --hover-bg: var(--ipf-blue-light);
+}
+
+/* ── Focus ring → IPF Blue ─────────────────────────────────── */
+:focus-visible {
+  outline-color: var(--ipf-blue) !important;
+}
+
+/* ── Dashboard page header ─────────────────────────────────── */
+.dashboard {
+  background-color: var(--theme-elevation-50);
+}
+
+/* ── Collection list "Create New" button ───────────────────── */
+.list-header .btn--style-primary {
+  --bg-color: var(--ipf-blue);
+  --hover-bg: var(--ipf-blue-light);
+}
+
+/* ── Field focus border → IPF Blue ────────────────────────── */
+.field-type input:focus,
+.field-type textarea:focus,
+.field-type .rs__control--is-focused {
+  border-color: var(--ipf-blue) !important;
+  box-shadow: 0 0 0 2px var(--ipf-blue-pale) !important;
+}
+
+/* ── Checkbox / toggle accent ──────────────────────────────── */
+.checkbox-input input:checked + .checkbox-input__icon {
+  background-color: var(--ipf-blue);
+  border-color: var(--ipf-blue);
+}
+
+/* ── Save / Publish button callout (sticky footer) ─────────── */
+.doc-controls .btn--style-primary {
+  --bg-color: var(--ipf-blue);
+  --hover-bg: var(--ipf-blue-light);
+}
