@@ -236,7 +236,7 @@ pnpm migrate
 | Variabel | Kegunaan |
 |---|---|
 | `DATABASE_URL` | Connection string Postgres Supabase. Untuk Vercel gunakan **transaction pooler** (port `6543`) dan sertakan `?sslmode=require`. Jangan menambahkan `?pgbouncer=true` (hanya untuk Prisma). |
-| `DATABASE_POOL_MAX` | Jumlah koneksi per proses. Gunakan `1` di Vercel. |
+| `DATABASE_POOL_MAX` | Jumlah koneksi per proses. Default `5`. **Jangan `1`** — Payload butuh koneksi kedua untuk transaksi/migrasi dan akan menggantung. Migrasi otomatis memakai pool 10. |
 | `PAYLOAD_SECRET` | Enkripsi JWT / data sensitif. |
 | `NEXT_PUBLIC_SERVER_URL` | URL publik tanpa trailing slash. |
 | `NEXT_PUBLIC_SUPABASE_URL` | URL project Supabase; dipakai agar `next/image` boleh mengoptimasi media dari Supabase. |
@@ -367,6 +367,7 @@ Globals → **Header** / **Footer**: menu, kontak, WhatsApp, maps, sosial media,
 | `npx tsc` → `MODULE_NOT_FOUND` di Windows | Gunakan `./node_modules/.bin/tsc --noEmit` |
 | `tsconfig.tsbuildinfo` berubah setelah typecheck | Artefak build; jangan commit |
 | Port 3999 bentrok saat `build:static` | Hentikan proses lain, atau biarkan skrip memakai server 3000 yang aktif |
+| `pnpm migrate` menggantung setelah `Reading migration files` | Pool koneksi terlalu kecil (`DATABASE_POOL_MAX=1`): migrator butuh koneksi kedua. Default kini 5 dan `pnpm migrate` memakai 10. Tidak ada error, tidak ada SQL yang sampai ke Postgres. |
 | Media 404 / tidak muncul | Pastikan `S3_*` terisi, bucket public, dan URL media memakai domain Supabase. Di lokal file ada di `public/media/`. |
 
 ---

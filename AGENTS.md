@@ -107,7 +107,7 @@ There is **no** `pnpm format` script (old docs mention it). Use `npx prettier` w
 | Variable | Use |
 |---|---|
 | `DATABASE_URL` | Supabase Postgres; on Vercel the transaction pooler URL (port 6543) with `?sslmode=require` (no `?pgbouncer=true`) |
-| `DATABASE_POOL_MAX` | Pool size per process; `1` on Vercel |
+| `DATABASE_POOL_MAX` | Pool size per process; default `5`. **Never 1** — Payload needs a second connection for transactions/migrations and hangs instead of erroring. Migrations run with a pool of 10. |
 | `NEXT_PUBLIC_SUPABASE_URL` | Supabase project URL (allowed for `next/image`) |
 | `S3_ENDPOINT` / `S3_REGION` / `S3_BUCKET` / `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` | Supabase Storage S3 credentials; when empty, uploads fall back to `public/media` (dev only) |
 | `PAYLOAD_SECRET` | JWT/encryption secret (required) |
@@ -257,6 +257,7 @@ Also verify generated artifacts for behavior claims (e.g. grep the built HTML) r
 | `relation "…" does not exist` | Migrations not applied; run `pnpm migrate` (or boot `pnpm dev` in dev) |
 | Stale content after seeding | `.next` cache; `rm -rf .next && pnpm build` |
 | `pnpm test:int` cannot connect | Invalid `DATABASE_URL` or exhausted Supabase pool; use a dedicated test project/branch |
+| `payload migrate` hangs right after `Reading migration files` | Pool too small (`DATABASE_POOL_MAX=1`): the migrator needs a second connection and waits forever with no error. Keep the floor of 5; `pnpm migrate` sets `PAYLOAD_MIGRATING=true` and uses 10. |
 | Media 404 in production | `S3_*` unset (fell back to `public/media`, which is ephemeral on Vercel) or bucket not public |
 | `tsconfig.tsbuildinfo` modified | Typecheck artifact; revert, do not commit |
 | Media 404 in `out/` | File missing from `public/media/`, or export not re-run |

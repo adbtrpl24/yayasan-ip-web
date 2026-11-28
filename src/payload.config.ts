@@ -28,13 +28,26 @@ const dirname = path.dirname(filename)
  * because node-postgres treats it as verify-full and overrides the `ssl` option.
  */
 const sslNoVerify = process.env.DATABASE_SSL_NO_VERIFY === 'true'
+const migrating = process.env.PAYLOAD_MIGRATING === 'true'
+
+/**
+ * Pool size per process. Never 1: Payload's migrator opens a transaction and
+ * then needs a second connection, so a pool of one deadlocks silently (it
+ * hangs right after "Reading migration files" with no error and no SQL ever
+ * reaching Postgres). Hence the floor of 5, even if the env var says 1.
+ * `pnpm migrate` sets PAYLOAD_MIGRATING=true and gets a larger pool, because
+ * it runs from the build container rather than under concurrent requests.
+ */
+const configuredPool = Number.parseInt(process.env.DATABASE_POOL_MAX ?? '', 10)
+const runtimePoolMax = Number.isFinite(configuredPool) && configuredPool > 0 ? Math.max(configuredPool, 5) : 5
+const poolMax = migrating ? Math.max(runtimePoolMax, 10) : runtimePoolMax
 
 const databaseUrl = (() => {
   // Migrations cannot run through the transaction pooler (session-level locks),
   // so `payload migrate` prefers DATABASE_URL_MIGRATE (session / direct
   // connection, port 5432). Runtime traffic keeps using DATABASE_URL.
   const url =
-    (process.env.PAYLOAD_MIGRATING === 'true' && process.env.DATABASE_URL_MIGRATE) ||
+    (migrating && process.env.DATABASE_URL_MIGRATE) ||
     process.env.DATABASE_URL ||
     ''
 
@@ -109,7 +122,7 @@ export default buildConfig({
     // because every serverless instance opens its own pool.
     pool: {
       connectionString: databaseUrl,
-      max: Number(process.env.DATABASE_POOL_MAX ?? 1),
+      max: poolMax,
       // Escape hatch for networks that intercept TLS (corporate proxy, antivirus).
       // Leave unset in production so the certificate is verified.
       ...(sslNoVerify ? { ssl: { rejectUnauthorized: false } } : {}),
