@@ -1,4 +1,5 @@
 import { postgresAdapter } from '@payloadcms/db-postgres'
+import fs from 'fs'
 import sharp from 'sharp'
 import path from 'path'
 import { buildConfig, PayloadRequest } from 'payload'
@@ -22,12 +23,37 @@ const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
 
 /**
- * Networks that intercept TLS (corporate proxy, antivirus) fail Supabase's
- * certificate chain. `DATABASE_SSL_NO_VERIFY=true` skips verification for
- * local development only. `sslmode` must be removed from the URL in that case,
- * because node-postgres treats it as verify-full and overrides the `ssl` option.
+ * TLS to Supabase.
+ *
+ * Supabase's pooler serves a certificate from its own CA, which Node does not
+ * trust out of the box (`self-signed certificate in certificate chain`).
+ * node-postgres also treats `?sslmode=require` as verify-full and the URL's
+ * sslmode overrides the `ssl` option, so TLS params are stripped from the URL
+ * and configured here only.
+ *
+ * Priority:
+ *  1. DATABASE_CA_CERT (or certs/supabase-ca.crt) → verify against Supabase's CA
+ *  2. DATABASE_SSL_NO_VERIFY=true → encrypt without verifying (local only)
+ *  3. otherwise → encrypt and verify against the system CA store
  */
 const sslNoVerify = process.env.DATABASE_SSL_NO_VERIFY === 'true'
+
+const databaseCaCert = (() => {
+  const fromEnv = process.env.DATABASE_CA_CERT
+  if (fromEnv) return fromEnv.replace(/\\n/g, '\n')
+
+  try {
+    return fs.readFileSync(path.resolve(dirname, '../certs/supabase-ca.crt'), 'utf8')
+  } catch {
+    return ''
+  }
+})()
+
+const sslConfig: { ca?: string; rejectUnauthorized: boolean } = sslNoVerify
+  ? { rejectUnauthorized: false }
+  : databaseCaCert
+    ? { ca: databaseCaCert, rejectUnauthorized: true }
+    : { rejectUnauthorized: true }
 const migrating = process.env.PAYLOAD_MIGRATING === 'true'
 
 /**
@@ -51,11 +77,11 @@ const databaseUrl = (() => {
     process.env.DATABASE_URL ||
     ''
 
-  if (!sslNoVerify) return url
-
   try {
     const parsed = new URL(url)
-    parsed.searchParams.delete('sslmode')
+    for (const key of ['sslmode', 'sslrootcert', 'sslcert', 'sslkey']) {
+      parsed.searchParams.delete(key)
+    }
     return parsed.toString()
   } catch {
     return url
@@ -123,9 +149,7 @@ export default buildConfig({
     pool: {
       connectionString: databaseUrl,
       max: poolMax,
-      // Escape hatch for networks that intercept TLS (corporate proxy, antivirus).
-      // Leave unset in production so the certificate is verified.
-      ...(sslNoVerify ? { ssl: { rejectUnauthorized: false } } : {}),
+      ssl: sslConfig,
     },
     // Dev keeps drizzle push on (see adapter default); production applies
     // the committed migrations through `pnpm payload migrate`.

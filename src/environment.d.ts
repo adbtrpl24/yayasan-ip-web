@@ -6,6 +6,7 @@ declare global {
       DATABASE_POOL_MAX?: string
       DATABASE_URL_MIGRATE?: string
       DATABASE_SSL_NO_VERIFY?: string
+      DATABASE_CA_CERT?: string
       NEXT_PUBLIC_SERVER_URL: string
       VERCEL_PROJECT_PRODUCTION_URL: string
       NEXT_PUBLIC_SUPABASE_URL?: string
