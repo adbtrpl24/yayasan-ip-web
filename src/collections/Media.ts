@@ -44,6 +44,8 @@ export const Media: CollectionConfig = {
     },
   ],
   upload: {
+    // Local fallback used in development (and by `pnpm seed`). In production the
+    // Supabase Storage S3 plugin takes over and disables local storage.
     // Upload to the public/media directory in Next.js making them publicly accessible even outside of Payload
     staticDir: path.resolve(dirname, '../../public/media'),
     adminThumbnail: 'thumbnail',

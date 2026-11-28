@@ -1,4 +1,4 @@
-import { sqliteAdapter } from '@payloadcms/db-sqlite'
+import { postgresAdapter } from '@payloadcms/db-postgres'
 import sharp from 'sharp'
 import path from 'path'
 import { buildConfig, PayloadRequest } from 'payload'
@@ -14,11 +14,40 @@ import { Users } from './collections/Users'
 import { Footer } from './Footer/config'
 import { Header } from './Header/config'
 import { plugins } from './plugins'
+import { storagePlugins } from './plugins/storage'
 import { defaultLexical } from '@/fields/defaultLexical'
 import { getServerSideURL } from './utilities/getURL'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
+
+/**
+ * Networks that intercept TLS (corporate proxy, antivirus) fail Supabase's
+ * certificate chain. `DATABASE_SSL_NO_VERIFY=true` skips verification for
+ * local development only. `sslmode` must be removed from the URL in that case,
+ * because node-postgres treats it as verify-full and overrides the `ssl` option.
+ */
+const sslNoVerify = process.env.DATABASE_SSL_NO_VERIFY === 'true'
+
+const databaseUrl = (() => {
+  // Migrations cannot run through the transaction pooler (session-level locks),
+  // so `payload migrate` prefers DATABASE_URL_MIGRATE (session / direct
+  // connection, port 5432). Runtime traffic keeps using DATABASE_URL.
+  const url =
+    (process.env.PAYLOAD_MIGRATING === 'true' && process.env.DATABASE_URL_MIGRATE) ||
+    process.env.DATABASE_URL ||
+    ''
+
+  if (!sslNoVerify) return url
+
+  try {
+    const parsed = new URL(url)
+    parsed.searchParams.delete('sslmode')
+    return parsed.toString()
+  } catch {
+    return url
+  }
+})()
 
 export default buildConfig({
   admin: {
@@ -75,15 +104,24 @@ export default buildConfig({
   },
   // This config helps us configure global or default features that the other editors can inherit
   editor: defaultLexical,
-  db: sqliteAdapter({
-    client: {
-      url: process.env.DATABASE_URL || '',
+  db: postgresAdapter({
+    // Supabase Postgres. Use the transaction pooler URL (port 6543) on Vercel,
+    // because every serverless instance opens its own pool.
+    pool: {
+      connectionString: databaseUrl,
+      max: Number(process.env.DATABASE_POOL_MAX ?? 1),
+      // Escape hatch for networks that intercept TLS (corporate proxy, antivirus).
+      // Leave unset in production so the certificate is verified.
+      ...(sslNoVerify ? { ssl: { rejectUnauthorized: false } } : {}),
     },
+    // Dev keeps drizzle push on (see adapter default); production applies
+    // the committed migrations through `pnpm payload migrate`.
+    migrationDir: path.resolve(dirname, 'migrations'),
   }),
   collections: [Pages, Posts, Categories, FormDonation, DonationTransactions, Users, Media],
   cors: [getServerSideURL()].filter(Boolean),
   globals: [Header, Footer],
-  plugins,
+  plugins: [...plugins, ...storagePlugins],
   secret: process.env.PAYLOAD_SECRET,
   sharp,
   typescript: {

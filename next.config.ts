@@ -11,6 +11,17 @@ const NEXT_PUBLIC_SERVER_URL = process.env.VERCEL_PROJECT_PRODUCTION_URL
   ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
   : process.env.__NEXT_PRIVATE_ORIGIN || 'http://localhost:3000'
 
+// Supabase Storage serves media from its own host once the S3 adapter is on.
+const mediaHosts = [process.env.S3_ENDPOINT, process.env.NEXT_PUBLIC_SUPABASE_URL]
+  .filter(Boolean)
+  .flatMap((value) => {
+    try {
+      return [new URL(value as string).hostname]
+    } catch {
+      return []
+    }
+  })
+
 const nextConfig: NextConfig = {
   // Temporarily required on Windows until Next.js fixes Turbopack Sass resolution.
   // See: https://github.com/vercel/next.js/issues/86431
@@ -34,6 +45,7 @@ const nextConfig: NextConfig = {
           protocol: url.protocol.replace(':', '') as 'http' | 'https',
         }
       }),
+      ...mediaHosts.map((hostname) => ({ hostname, protocol: 'https' as const })),
     ],
   },
   webpack: (webpackConfig) => {

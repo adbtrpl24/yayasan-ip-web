@@ -4,6 +4,7 @@
   "description": "Website template for Payload",
   "license": "MIT",
   "type": "module",
+  "packageManager": "pnpm@10.34.9",
   "scripts": {
     "build": "cross-env NODE_OPTIONS=--no-deprecation next build",
     "build:static": "cross-env NODE_OPTIONS=--no-deprecation STATIC_EXPORT=true pnpm build && tsx scripts/export-static.ts",
@@ -15,6 +16,8 @@
     "ii": "cross-env NODE_OPTIONS=--no-deprecation pnpm --ignore-workspace install",
     "lint": "cross-env NODE_OPTIONS=--no-deprecation eslint .",
     "lint:fix": "cross-env NODE_OPTIONS=--no-deprecation eslint . --fix",
+    "migrate": "cross-env NODE_OPTIONS=--no-deprecation payload migrate",
+    "migrate:create": "cross-env NODE_OPTIONS=--no-deprecation payload migrate:create",
     "payload": "cross-env NODE_OPTIONS=--no-deprecation payload",
     "reinstall": "cross-env NODE_OPTIONS=--no-deprecation rm -rf node_modules && rm pnpm-lock.yaml && pnpm --ignore-workspace install",
     "seed": "cross-env NODE_OPTIONS=--no-deprecation tsx src/endpoints/seed/runSeed.ts",
@@ -26,7 +29,7 @@
   },
   "dependencies": {
     "@payloadcms/admin-bar": "3.92.0",
-    "@payloadcms/db-sqlite": "3.92.0",
+    "@payloadcms/db-postgres": "3.92.0",
     "@payloadcms/live-preview-react": "3.92.0",
     "@payloadcms/next": "3.92.0",
     "@payloadcms/plugin-form-builder": "3.92.0",
@@ -35,6 +38,7 @@
     "@payloadcms/plugin-search": "3.92.0",
     "@payloadcms/plugin-seo": "3.92.0",
     "@payloadcms/richtext-lexical": "3.92.0",
+    "@payloadcms/storage-s3": "3.92.0",
     "@payloadcms/ui": "3.92.0",
     "@radix-ui/react-checkbox": "^1.0.4",
     "@radix-ui/react-label": "^2.0.2",

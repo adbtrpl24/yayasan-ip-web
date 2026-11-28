@@ -33,7 +33,9 @@
 | **Next.js** | 16.3.3 | App Router, RSC, SSR + SSG |
 | **Payload CMS** | 3.92.0 | Headless CMS + Admin Panel |
 | **React** | 19.2.6 | — |
-| **Database** | SQLite (`@payloadcms/db-sqlite`) | File `insanprianganweb.db` |
+| **Database** | Postgres — Supabase (`@payloadcms/db-postgres`) | Pooler URL di `DATABASE_URL`, migrasi di `src/migrations/` |
+| **Storage** | Supabase Storage (`@payloadcms/storage-s3`) | Upload media produksi; lokal tetap `public/media` |
+| **Hosting** | Vercel | Build + deploy serverless |
 | **TypeScript** | 5.7.x | Strict mode, alias `@/*` → `src/*` |
 | **Tailwind CSS** | 4.x | Plugin `@tailwindcss/postcss`, bukan v3 |
 | **UI** | shadcn/ui, Radix UI, Lucide | Komponen di `src/components/ui/` |
@@ -123,9 +125,11 @@ insanprianganweb/
 │   ├── int/api.int.spec.ts      # Vitest integration
 │   └── e2e/                     # Playwright
 ├── docs/                        # Wawancara, revisi klien, info organisasi
-├── public/                      # Aset statis + public/media
+├── public/                      # Aset statis + public/media (fallback lokal)
+├── src/migrations/              # ⚠️ Migrasi Postgres (di-commit)
 ├── out/                         # ⚠️ Hasil build:static (gitignored)
-├── insanprianganweb.db          # ⚠️ Database SQLite (gitignored)
+├── src/plugins/storage.ts       # Plugin Supabase Storage (aktif bila S3_* terisi)
+├── vercel.json                  # Build command Vercel (migrate + build)
 ├── redirects.ts                 # Redirect /posts* → /berita*
 ├── next.config.ts               # images unoptimized saat STATIC_EXPORT
 ├── AGENTS.md                    # Aturan wajib untuk AI agent
@@ -216,17 +220,35 @@ cd insanprianganweb
 
 # 2. Environment
 cp .env.example .env
-# Edit .env: DATABASE_URL=file:./insanprianganweb.db, PAYLOAD_SECRET, NEXT_PUBLIC_SERVER_URL
+# Edit .env: DATABASE_URL (Postgres Supabase), PAYLOAD_SECRET, NEXT_PUBLIC_SERVER_URL,
+# serta S3_ENDPOINT/S3_BUCKET/S3_ACCESS_KEY_ID/S3_SECRET_ACCESS_KEY bila memakai Supabase Storage
 
 # 3. Install
 pnpm install
+
+# 4. Schema (dev memakai drizzle push otomatis; jika ingin eksplisit)
+pnpm migrate
 ```
 ---
 
 ## Environment Variables
 
+| Variabel | Kegunaan |
+|---|---|
+| `DATABASE_URL` | Connection string Postgres Supabase. Untuk Vercel gunakan **transaction pooler** (port `6543`) dan sertakan `?sslmode=require`. Jangan menambahkan `?pgbouncer=true` (hanya untuk Prisma). |
+| `DATABASE_POOL_MAX` | Jumlah koneksi per proses. Gunakan `1` di Vercel. |
+| `PAYLOAD_SECRET` | Enkripsi JWT / data sensitif. |
+| `NEXT_PUBLIC_SERVER_URL` | URL publik tanpa trailing slash. |
+| `NEXT_PUBLIC_SUPABASE_URL` | URL project Supabase; dipakai agar `next/image` boleh mengoptimasi media dari Supabase. |
+| `S3_ENDPOINT` | `https://<project-ref>.supabase.co/storage/v1/s3` (Dashboard → Storage → S3 Connection). |
+| `S3_REGION` | Region yang tertera di panel S3 Supabase. |
+| `S3_BUCKET` | Nama bucket (harus ada dan **public**), mis. `media`. |
+| `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` | Kredensial S3 Supabase. |
+| `CRON_SECRET`, `PREVIEW_SECRET` | Auth cron & preview. |
+| `STATIC_EXPORT` | Di-set oleh `build:static`, mematikan optimasi gambar. |
+
 > [!NOTE]
-> `.env.example` masih memuat contoh URL MongoDB/Postgres dari template upstream. Yang dipakai proyek ini adalah **SQLite**. Jangan mengganti adapter tanpa instruksi eksplisit.
+> Jika seluruh variabel `S3_*` kosong, upload media kembali disimpan ke `public/media` (mode pengembangan). Di Vercel `public/media` **tidak persisten**, jadi `S3_*` wajib diisi untuk produksi.
 
 ---
 
@@ -242,7 +264,9 @@ pnpm install
 | `pnpm dev:prod` | `rm -rf .next` + build + start (uji produksi lokal) |
 | `pnpm generate:types` | Regenerasi `src/payload-types.ts` (wajib setelah ubah schema/block) |
 | `pnpm generate:importmap` | Regenerasi import map admin (setelah tambah/ubah komponen admin) |
-| `pnpm seed` | Seed data demo; hanya jalan bila file `.db` sudah dihapus (fresh start) |
+| `pnpm seed` | Seed data demo; hanya jalan bila database masih kosong (fresh start) |
+| `pnpm migrate` | Terapkan migrasi Postgres (`src/migrations/`) |
+| `pnpm migrate:create <nama>` | Buat migrasi baru setelah mengubah schema |
 | `pnpm test:int` | Vitest integration test |
 | `pnpm test:e2e` | Playwright (menjalankan `pnpm dev` bila perlu) |
 | `pnpm test` | int + e2e |
@@ -257,23 +281,39 @@ Tidak ada `pnpm format`; gunakan Prettier via `npx prettier` (`.prettierrc.json`
 
 ## Testing
 
-- **Integration** (`pnpm test:int`): Vitest, file `tests/int/**/*.int.spec.ts`, memakai `test.env` dan database lokal. Pastikan tidak ada proses `next start`/`next dev` yang memegang lock SQLite saat menjalankan test.
+- **Integration** (`pnpm test:int`): Vitest, file `tests/int/**/*.int.spec.ts`, memakai `test.env` dan database dari `DATABASE_URL` (Postgres Supabase). Gunakan project/branch Supabase khusus test agar data produksi tidak tersentuh.
 - **E2E** (`pnpm test:e2e`): Playwright, konfigurasi `playwright.config.ts`, otomatis menyalakan dev server bila belum ada.
 - `tsc` di Windows sebaiknya dipanggil lewat `./node_modules/.bin/tsc --noEmit` (bukan `npx tsc`).
 ---
 
-## Deployment
+## Deployment (Vercel + Supabase)
 
-Butuh Node.js dan **disk persisten** untuk `insanprianganweb.db` serta `public/media`. Jalankan satu instance (SQLite tidak cocok untuk multi-instance/serverless):
+1. **Buat project Supabase** → ambil connection string Postgres dari *Project Settings → Database*:
+   - Serverless/Vercel: **Transaction pooler** (`...pooler.supabase.com:6543`), tambahkan `?sslmode=require`.
+   - Lokal (migrasi & seed): **Direct connection** atau *Session pooler* boleh dipakai.
+2. **Buat bucket Storage** bernama `media` dan set **public** (atau nama lain, sesuaikan `S3_BUCKET`).
+   Salin kredensial dari *Storage → S3 Connection* ke `S3_ENDPOINT`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`.
+3. **Import repo ke Vercel**, lalu isi Environment Variables (Production + Preview): `DATABASE_URL`, `PAYLOAD_SECRET`, `NEXT_PUBLIC_SERVER_URL`, `NEXT_PUBLIC_SUPABASE_URL`, `S3_*`, `CRON_SECRET`, `PREVIEW_SECRET`.
+4. Vercel memakai `vercel.json` → build command `pnpm migrate && pnpm build`, jadi skema Postgres dibuat/diperbarui otomatis sebelum build.
+5. Deploy pertama pada database kosong: jalankan `pnpm seed` dari lokal (opsional, untuk data demo) atau buat user superadmin lewat `/admin`.
 
-```bash
-pnpm install
-pnpm build
-pnpm start
-```
+### Migrasi & schema
 
-> [!WARNING]
-> `Dockerfile` dan `docker-compose.yml` di repo masih berasal dari template upstream (MongoDB + yarn, `output: standalone` belum diaktifkan). **Jangan** dipakai apa adanya. Untuk Vercel/serverless, adapter database harus diganti (mis. Postgres) — hal ini **di luar keputusan proyek** dan hanya boleh dilakukan atas instruksi eksplisit.
+- Dev: adapter tetap menjalankan drizzle push otomatis (`NODE_ENV !== production`).
+- Produksi: **tidak ada push**. Setelah mengubah field/collection/block jalankan
+  `pnpm migrate:create <nama>`, commit folder `src/migrations/`, lalu deploy.
+- `NODE_ENV=production` + migrasi: jalankan `pnpm migrate` (sudah otomatis di build Vercel).
+
+### Batasan Vercel
+
+- Upload lewat `/admin` melewati serverless function: **maksimal ~4,5 MB per file**. Untuk file besar, unggah lebih kecil atau gunakan `clientUploads` pada plugin S3.
+- Filesystem tidak persisten: wajib `S3_*`; `public/media` hanya untuk lokal.
+- `/search` butuh koneksi database aktif (tersedia di deployment Vercel, tidak di ekspor statis).
+- `pnpm build:static` tetap bisa dijalankan **dari lokal** (membutuhkan `DATABASE_URL` Supabase aktif); snapshot admin di dalamnya menjalankan `next start` sementara sehingga tidak dijalankan di Vercel.
+
+### Static export (opsional, hosting murah)
+
+`pnpm build:static` masih tersedia untuk GitHub Pages/cPanel/Cloudflare Pages. Pada mode ini media dilayani langsung dari Supabase Storage (URL absolut), sehingga tidak perlu folder `public/media`.
 
 ### Sitemap
 
@@ -320,14 +360,14 @@ Globals → **Header** / **Footer**: menu, kontak, WhatsApp, maps, sosial media,
 
 | Gejala | Penyebab & solusi |
 |---|---|
-| `SQLITE_ERROR: no such table: ...` | Schema drift. Boot `pnpm dev` sekali (push schema), lalu `rm -rf .next && pnpm build` |
+| `Postgres error: relation "..." does not exist` | Skema belum dimigrasi. Jalankan `pnpm migrate` (produksi) atau `pnpm dev` sekali (dev push). |
 | Konten lama masih tampil setelah seed | Cache `unstable_cache`; jalankan `rm -rf .next && pnpm build` |
-| `pnpm test:int` gagal karena database lock | Matikan `next dev`/`start`/preview lain yang memakai file DB |
+| `pnpm test:int` gagal konek | `DATABASE_URL` tidak valid atau pool penuh; pakai project Supabase khusus test. |
 | `pnpm lint` crash `Converting circular structure to JSON` | Isu pemuatan `eslint.config.mjs` (`FlatCompat` + `eslint-config-next`); belum diperbaiki, bukan akibat perubahan kode fitur |
 | `npx tsc` → `MODULE_NOT_FOUND` di Windows | Gunakan `./node_modules/.bin/tsc --noEmit` |
 | `tsconfig.tsbuildinfo` berubah setelah typecheck | Artefak build; jangan commit |
 | Port 3999 bentrok saat `build:static` | Hentikan proses lain, atau biarkan skrip memakai server 3000 yang aktif |
-| Media 404 di `out/` | Pastikan file ada di `public/media/`; URL di-rewrite oleh `export-static.ts` |
+| Media 404 / tidak muncul | Pastikan `S3_*` terisi, bucket public, dan URL media memakai domain Supabase. Di lokal file ada di `public/media/`. |
 
 ---
 
@@ -336,9 +376,9 @@ Globals → **Header** / **Footer**: menu, kontak, WhatsApp, maps, sosial media,
 Aturan lengkap ada di [`AGENTS.md`](AGENTS.md). Ringkasan wajib:
 
 1. Baca `README.md` + `TODO.md` sebelum tugas non-trivial.
-2. Jangan edit file generated/binary: `src/payload-types.ts`, `src/app/(payload)/admin/importMap.js`, `insanprianganweb.db`, `out/`, `pnpm-lock.yaml`.
+2. Jangan edit file generated/binary: `src/payload-types.ts`, `src/app/(payload)/admin/importMap.js`, `src/migrations/*.json`, `out/`, `pnpm-lock.yaml`.
 3. Perubahan schema/block → `pnpm generate:types`; komponen admin baru → `pnpm generate:importmap`.
-4. Tidak ada folder migrasi; adapter push schema saat boot.
+4. Adapter adalah Postgres Supabase. Dev push schema otomatis; produksi memakai migrasi `src/migrations/` (`pnpm migrate:create` setelah ubah schema).
 5. `/berita` kanonik; semua link memakai `/berita` dan `/berita/page/[n]`.
 6. `/donasi` adalah satu halaman; transaksi publik masuk ke `donation-transactions` status `pending`.
 7. Jaga static export tetap berfungsi (`STATIC_EXPORT=true`).

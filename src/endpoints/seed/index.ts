@@ -167,7 +167,7 @@ export const seed = async ({
     readLocalImage('image-post3.webp'),
   ])
 
-  // Buat dokumen media secara sekuensial agar aman pada transaksi SQLite
+  // Buat dokumen media secara sekuensial agar aman pada transaksi database
   const imageHeroDoc = await payload.create({
     collection: 'media',
     req,
